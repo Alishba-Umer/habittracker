@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habits — Weekly Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f5f0e8;
+      --surface:   #faf7f2;
+      --ink:       #1a1612;
+      --ink-mid:   #5a5248;
+      --ink-faint: #b8b0a4;
+      --rule:      #e0d8cc;
+      --accent:    #c8832a;
+      --accent-bg: #fdf0de;
+      --accent-dk: #9e6318;
+      --green:     #3a7d5a;
+      --green-bg:  #e8f5ed;
+      --red:       #c0392b;
+
+      --radius:    6px;
+      --radius-lg: 12px;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --serif: 'Fraunces', serif;
+
+      --col-habit: 200px;
+      --col-day:   minmax(40px, 1fr);
+      --col-streak: 72px;
+
+      --transition: 160ms cubic-bezier(.4,0,.2,1);
+    }
+
+    html { font-size: 16px; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 0 0 80px;
+    }
+
+    /* ── Scrollbar ────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 99px; }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    .app-header {
+      background: var(--ink);
+      color: var(--bg);
+      padding: 20px 28px 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 16px rgba(26,22,18,.18);
+    }
+    .app-header h1 {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: 1.5rem;
+      letter-spacing: -.01em;
+      line-height: 1;
+    }
+    .app-header h1 em {
+      font-style: italic;
+      color: #e8a84a;
+    }
+    .header-date {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: #9e9287;
+      margin-left: auto;
+      letter-spacing: .05em;
+    }
+
+    /* ── Layout wrapper ──────────────────────────────────────── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* ── Week nav ────────────────────────────────────────────── */
+    .week-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 18px 0 4px;
+    }
+    .week-label {
+      font-family: var(--serif);
+      font-size: 1rem;
+      font-weight: 500;
+      flex: 1;
+      text-align: center;
+      letter-spacing: -.01em;
+    }
+    .week-label span {
+      font-family: var(--mono);
+      font-size: .7rem;
+      font-weight: 400;
+      color: var(--ink-mid);
+      display: block;
+      letter-spacing: .04em;
+    }
+    .btn-icon {
+      background: none;
+      border: 1.5px solid var(--rule);
+      border-radius: var(--radius);
+      width: 34px; height: 34px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--ink-mid);
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+      flex-shrink: 0;
+    }
+    .btn-icon:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .btn-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-today {
+      font-family: var(--mono);
+      font-size: .65rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      padding: 0 10px;
+      height: 34px;
+      background: none;
+      border: 1.5px solid var(--rule);
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: var(--ink-mid);
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+      white-space: nowrap;
+    }
+    .btn-today:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-today:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-today.is-current { opacity: .4; pointer-events: none; }
+
+    /* ── Grid ────────────────────────────────────────────────── */
+    .grid-wrap {
+      margin-top: 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: var(--radius-lg);
+      border: 1.5px solid var(--rule);
+      background: var(--surface);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: var(--col-habit) repeat(7, var(--col-day)) var(--col-streak);
+      min-width: 560px;
+    }
+
+    /* Header row */
+    .grid-head {
+      display: contents;
+    }
+    .grid-head .cell-habit-head {
+      padding: 12px 16px 10px;
+      font-family: var(--mono);
+      font-size: .65rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      color: var(--ink-faint);
+      text-transform: uppercase;
+      border-bottom: 1.5px solid var(--rule);
+      background: var(--surface);
+    }
+    .grid-head .cell-day-head {
+      padding: 8px 4px 6px;
+      text-align: center;
+      border-bottom: 1.5px solid var(--rule);
+      background: var(--surface);
+      position: relative;
+    }
+    .grid-head .cell-day-head.is-today {
+      background: var(--accent-bg);
+    }
+    .grid-head .cell-day-head.is-future {
+      opacity: .5;
+    }
+    .day-name {
+      font-family: var(--mono);
+      font-size: .6rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      color: var(--ink-mid);
+      text-transform: uppercase;
+      display: block;
+    }
+    .day-num {
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      font-weight: 500;
+      display: block;
+      line-height: 1.2;
+    }
+    .cell-day-head.is-today .day-num {
+      color: var(--accent);
+    }
+    .cell-streak-head {
+      padding: 12px 12px 10px;
+      font-family: var(--mono);
+      font-size: .65rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      color: var(--ink-faint);
+      text-transform: uppercase;
+      border-bottom: 1.5px solid var(--rule);
+      text-align: center;
+      background: var(--surface);
+    }
+
+    /* Habit rows */
+    .habit-row {
+      display: contents;
+    }
+    .habit-row:hover .cell-habit,
+    .habit-row:hover .cell-check,
+    .habit-row:hover .cell-streak {
+      background: #f0ebe0;
+    }
+    .habit-row.editing .cell-habit,
+    .habit-row.editing .cell-check,
+    .habit-row.editing .cell-streak {
+      background: var(--accent-bg);
+    }
+
+    .cell-habit {
+      padding: 0 8px 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 52px;
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+      transition: background var(--transition);
+    }
+    .habit-name-text {
+      font-size: .88rem;
+      font-weight: 400;
+      flex: 1;
+      line-height: 1.3;
+      word-break: break-word;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    .habit-name-text:hover { color: var(--accent-dk); }
+    .habit-name-input {
+      font-family: var(--sans);
+      font-size: .88rem;
+      flex: 1;
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--ink);
+      border-bottom: 1.5px solid var(--accent);
+      padding: 2px 0;
+    }
+    .btn-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--ink-faint);
+      width: 24px; height: 24px;
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity var(--transition), color var(--transition), background var(--transition);
+      flex-shrink: 0;
+    }
+    .cell-habit:hover .btn-delete,
+    .habit-row.editing .btn-delete { opacity: 1; }
+    .btn-delete:hover { color: var(--red); background: #fdecea; }
+    .btn-delete:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; opacity: 1; }
+
+    .cell-check {
+      display: flex; align-items: center; justify-content: center;
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+      transition: background var(--transition);
+      position: relative;
+    }
+    .cell-check.is-today { background: var(--accent-bg); }
+    .cell-check.is-future { opacity: .35; pointer-events: none; }
+
+    /* The toggle button */
+    .check-btn {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: 1.5px solid var(--rule);
+      background: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      transition: border-color var(--transition), background var(--transition), transform 80ms;
+    }
+    .check-btn:hover { border-color: var(--accent); background: var(--accent-bg); }
+    .check-btn:active { transform: scale(.88); }
+    .check-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .check-btn[aria-checked="true"] {
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .check-btn[aria-checked="true"]:hover {
+      background: #2d6147;
+      border-color: #2d6147;
+    }
+
+    /* SVG checkmark with stroke-dashoffset animation */
+    .check-icon {
+      width: 16px; height: 16px;
+      overflow: visible;
+    }
+    .check-path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 22;
+      stroke-dashoffset: 22;
+      transition: stroke-dashoffset 220ms cubic-bezier(.4,0,.2,1);
+    }
+    .check-btn[aria-checked="true"] .check-path {
+      stroke-dashoffset: 0;
+    }
+
+    .cell-streak {
+      display: flex; align-items: center; justify-content: center;
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+      transition: background var(--transition);
+      padding: 0 8px;
+    }
+    .streak-badge {
+      font-family: var(--mono);
+      font-size: .78rem;
+      font-weight: 600;
+      display: flex; align-items: center; gap: 4px;
+      padding: 4px 8px;
+      border-radius: 20px;
+      letter-spacing: .03em;
+      transition: background var(--transition), color var(--transition);
+    }
+    .streak-badge.streak-0 {
+      color: var(--ink-faint);
+    }
+    .streak-badge.streak-low {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .streak-badge.streak-mid {
+      background: var(--accent-bg);
+      color: var(--accent-dk);
+    }
+    .streak-badge.streak-high {
+      background: var(--ink);
+      color: #f8d87a;
+    }
+
+    /* ── Add habit form ──────────────────────────────────────── */
+    .add-form {
+      display: flex;
+      gap: 10px;
+      padding: 16px 0 0;
+    }
+    .add-input {
+      flex: 1;
+      font-family: var(--sans);
+      font-size: .92rem;
+      padding: 10px 14px;
+      border: 1.5px solid var(--rule);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .add-input::placeholder { color: var(--ink-faint); }
+    .add-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(200,131,42,.14);
+    }
+    .btn-add {
+      font-family: var(--mono);
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      padding: 10px 18px;
+      background: var(--ink);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background var(--transition), transform 80ms;
+      white-space: nowrap;
+    }
+    .btn-add:hover { background: var(--accent); }
+    .btn-add:active { transform: scale(.96); }
+    .btn-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ── Empty state ─────────────────────────────────────────── */
+    .empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 24px;
+      text-align: center;
+      border: 1.5px dashed var(--rule);
+      border-radius: var(--radius-lg);
+      margin-top: 12px;
+      background: var(--surface);
+    }
+    .empty-state.visible { display: flex; }
+    .empty-icon {
+      font-size: 2.8rem;
+      margin-bottom: 16px;
+      opacity: .5;
+    }
+    .empty-state h2 {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: 1.4rem;
+      margin-bottom: 8px;
+    }
+    .empty-state h2 em { font-style: italic; color: var(--accent); }
+    .empty-state p {
+      font-size: .88rem;
+      color: var(--ink-mid);
+      max-width: 300px;
+      line-height: 1.6;
+    }
+
+    /* ── Toast ───────────────────────────────────────────────── */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--ink);
+      color: var(--bg);
+      font-family: var(--mono);
+      font-size: .72rem;
+      letter-spacing: .04em;
+      padding: 10px 18px;
+      border-radius: 20px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 200ms, transform 200ms;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Footer meta ─────────────────────────────────────────── */
+    .footer-meta {
+      margin-top: 24px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--ink-faint);
+      letter-spacing: .05em;
+    }
+
+    /* ── Responsive ──────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      :root {
+        --col-habit: 130px;
+        --col-streak: 56px;
+      }
+      .app-header { padding: 14px 16px 12px; }
+      .app-header h1 { font-size: 1.2rem; }
+      .header-date { display: none; }
+      .container { padding: 0 12px; }
+      .week-label { font-size: .88rem; }
+      .day-num { font-size: .95rem; }
+      .habit-name-text { font-size: .82rem; }
+      .cell-habit { padding: 0 6px 0 10px; min-height: 46px; }
+      .btn-delete { opacity: 1; }
+      .add-form { flex-direction: column; }
+      .btn-add { width: 100%; }
+    }
+
+    @media (min-width: 900px) {
+      :root { --col-habit: 240px; }
+    }
+
+    /* ── Animations ──────────────────────────────────────────── */
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .habit-row-animate {
+      animation: rowIn 240ms cubic-bezier(.4,0,.2,1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>Habit<em>s</em></h1>
+  <span class="header-date" id="headerDate"></span>
+</header>
+
+<div class="container">
+  <!-- Week navigation -->
+  <div class="week-nav">
+    <button class="btn-icon" id="btnPrev" title="Previous week" aria-label="Previous week">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="week-label" id="weekLabel">
+      <span id="weekRange"></span>
+    </div>
+    <button class="btn-icon" id="btnNext" title="Next week" aria-label="Next week">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M5 2l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <button class="btn-today" id="btnToday">TODAY</button>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState" role="status" aria-live="polite">
+    <div class="empty-icon">☀️</div>
+    <h2>No habits <em>yet</em></h2>
+    <p>Add your first habit below — something small and specific works best.</p>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid-wrap" id="gridWrap" aria-label="Habit tracker grid" role="region">
+    <div class="grid" id="grid" role="table">
+      <div class="grid-head" id="gridHead" role="rowgroup"></div>
+      <div id="gridBody" role="rowgroup"></div>
+    </div>
+  </div>
+
+  <!-- Add form -->
+  <form class="add-form" id="addForm" novalidate>
+    <input
+      class="add-input"
+      id="addInput"
+      type="text"
+      placeholder="New habit — e.g. Read 30 min, Drink water…"
+      maxlength="80"
+      autocomplete="off"
+      aria-label="New habit name"
+    />
+    <button type="submit" class="btn-add">＋ ADD</button>
+  </form>
+
+  <p class="footer-meta">Data stored locally in your browser · Week starts Monday</p>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   HABIT TRACKER — vanilla JS, localStorage
+   Week starts Monday. Streak counts consecutive days
+   up to and including today (or yesterday if today
+   is not yet checked — whichever gives more credit).
+══════════════════════════════════════════════════ */
+
+// ── Storage helpers ────────────────────────────────
+const STORE_HABITS   = 'ht_habits_v2';
+const STORE_CHECKS   = 'ht_checks_v2';
+
+function loadHabits() {
+  try { return JSON.parse(localStorage.getItem(STORE_HABITS)) || []; }
+  catch { return []; }
+}
+function saveHabits(h) {
+  localStorage.setItem(STORE_HABITS, JSON.stringify(h));
+}
+function loadChecks() {
+  try { return JSON.parse(localStorage.getItem(STORE_CHECKS)) || {}; }
+  catch { return {}; }
+}
+function saveChecks(c) {
+  localStorage.setItem(STORE_CHECKS, JSON.stringify(c));
+}
+
+// ── Date helpers ───────────────────────────────────
+function toKey(d) {
+  // YYYY-MM-DD
+  return d.toISOString().slice(0, 10);
+}
+
+function today() {
+  return new Date();
+}
+
+function localDate(y, m, d) {
+  return new Date(y, m, d);
+}
+
+function addDays(d, n) {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+// Monday of the ISO week containing d
+function weekStart(d) {
+  const day = d.getDay(); // 0=Sun
+  const diff = (day === 0 ? -6 : 1 - day);
+  return addDays(d, diff);
+}
+
+function weekDays(start) {
+  return Array.from({length: 7}, (_, i) => addDays(start, i));
+}
+
+const DAY_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function fmtDay(d) {
+  return DAY_SHORT[d.getDay()];
+}
+function fmtDayNum(d) {
+  return d.getDate();
+}
+function fmtMonthYear(d) {
+  return `${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+}
+function fmtRange(days) {
+  const a = days[0], b = days[6];
+  if (a.getMonth() === b.getMonth()) {
+    return `${fmtDayNum(a)} – ${fmtDayNum(b)} ${MONTH_SHORT[a.getMonth()]} ${a.getFullYear()}`;
+  }
+  if (a.getFullYear() === b.getFullYear()) {
+    return `${fmtDayNum(a)} ${MONTH_SHORT[a.getMonth()]} – ${fmtDayNum(b)} ${MONTH_SHORT[b.getMonth()]} ${a.getFullYear()}`;
+  }
+  return `${fmtDayNum(a)} ${MONTH_SHORT[a.getMonth()]} ${a.getFullYear()} – ${fmtDayNum(b)} ${MONTH_SHORT[b.getMonth()]} ${b.getFullYear()}`;
+}
+
+// ── State ──────────────────────────────────────────
+let habits  = loadHabits();   // [{id, name}]
+let checks  = loadChecks();   // { 'habitId_YYYY-MM-DD': true }
+let viewWeekStart = weekStart(today());
+let editingId = null;
+
+function checkKey(habitId, dateKey) {
+  return `${habitId}_${dateKey}`;
+}
+function isChecked(habitId, dateKey) {
+  return !!checks[checkKey(habitId, dateKey)];
+}
+function toggle(habitId, dateKey) {
+  const k = checkKey(habitId, dateKey);
+  if (checks[k]) delete checks[k]; else checks[k] = true;
+  saveChecks(checks);
+}
+
+// ── Streak calculation ─────────────────────────────
+// Count consecutive checked days going back from today (inclusive).
+// If today is unchecked we still count from yesterday to be generous.
+function calcStreak(habitId) {
+  const t = today();
+  const todayKey = toKey(t);
+  const todayChecked = isChecked(habitId, todayKey);
+
+  let cursor = todayChecked ? new Date(t) : addDays(t, -1);
+  let streak = 0;
+
+  for (let i = 0; i < 3650; i++) {
+    if (isChecked(habitId, toKey(cursor))) {
+      streak++;
+      cursor = addDays(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+// ── Render ─────────────────────────────────────────
+function render() {
+  const days = weekDays(viewWeekStart);
+  const todayKey = toKey(today());
+  const isCurrentWeek = toKey(viewWeekStart) === toKey(weekStart(today()));
+
+  // Header date
+  document.getElementById('headerDate').textContent = (() => {
+    const t = today();
+    return `${DAY_SHORT[t.getDay()].toUpperCase()} ${t.getDate()} ${MONTH_SHORT[t.getMonth()].toUpperCase()} ${t.getFullYear()}`;
+  })();
+
+  // Week label
+  document.getElementById('weekRange').textContent = fmtRange(days);
+
+  // Today button
+  document.getElementById('btnToday').classList.toggle('is-current', isCurrentWeek);
+
+  // Next disabled if already on current or future week
+  document.getElementById('btnNext').disabled = toKey(viewWeekStart) >= toKey(weekStart(today()));
+
+  // Empty state
+  const hasHabits = habits.length > 0;
+  document.getElementById('emptyState').classList.toggle('visible', !hasHabits);
+  document.getElementById('gridWrap').style.display = hasHabits ? '' : 'none';
+
+  // ── Grid head ──────────────────────────────────
+  const head = document.getElementById('gridHead');
+  head.innerHTML = '';
+  head.setAttribute('role', 'row');
+
+  const hh = el('div', 'cell-habit-head');
+  hh.setAttribute('role', 'columnheader');
+  hh.textContent = 'HABIT';
+  head.appendChild(hh);
+
+  days.forEach(d => {
+    const dKey = toKey(d);
+    const isToday = dKey === todayKey;
+    const isFuture = dKey > todayKey;
+    const c = el('div', 'cell-day-head' + (isToday ? ' is-today' : '') + (isFuture ? ' is-future' : ''));
+    c.setAttribute('role', 'columnheader');
+    c.setAttribute('aria-label', `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`);
+    c.innerHTML = `<span class="day-name">${DAY_SHORT[d.getDay()]}</span><span class="day-num">${d.getDate()}</span>`;
+    head.appendChild(c);
+  });
+
+  const sh = el('div', 'cell-streak-head');
+  sh.setAttribute('role', 'columnheader');
+  sh.textContent = 'STREAK';
+  head.appendChild(sh);
+
+  // ── Grid body ──────────────────────────────────
+  const body = document.getElementById('gridBody');
+  body.innerHTML = '';
+
+  habits.forEach(habit => {
+    const isEditing = editingId === habit.id;
+    const streak = calcStreak(habit.id);
+
+    const row = document.createElement('div');
+    row.className = 'habit-row' + (isEditing ? ' editing' : '');
+    row.setAttribute('role', 'row');
+    row.dataset.id = habit.id;
+
+    // -- Habit name cell
+    const nameCell = el('div', 'cell-habit');
+    nameCell.setAttribute('role', 'rowheader');
+
+    if (isEditing) {
+      const inp = document.createElement('input');
+      inp.className = 'habit-name-input';
+      inp.value = habit.name;
+      inp.setAttribute('aria-label', 'Edit habit name');
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') commitEdit(habit.id, inp.value);
+        if (e.key === 'Escape') { editingId = null; render(); }
+      });
+      inp.addEventListener('blur', () => commitEdit(habit.id, inp.value));
+      nameCell.appendChild(inp);
+      // focus after render
+      requestAnimationFrame(() => inp.focus());
+    } else {
+      const txt = el('span', 'habit-name-text');
+      txt.textContent = habit.name;
+      txt.setAttribute('title', 'Click to rename');
+      txt.setAttribute('tabindex', '0');
+      txt.setAttribute('role', 'button');
+      txt.setAttribute('aria-label', `Rename habit: ${habit.name}`);
+      txt.addEventListener('click', () => startEdit(habit.id));
+      txt.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') startEdit(habit.id); });
+      nameCell.appendChild(txt);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-delete';
+    delBtn.setAttribute('aria-label', `Delete habit: ${habit.name}`);
+    delBtn.title = 'Delete habit';
+    delBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+      <path d="M2 2l9 9M11 2l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+    delBtn.addEventListener('click', () => deleteHabit(habit.id, habit.name));
+    nameCell.appendChild(delBtn);
+    row.appendChild(nameCell);
+
+    // -- Day cells
+    days.forEach(d => {
+      const dKey = toKey(d);
+      const isToday = dKey === todayKey;
+      const isFuture = dKey > todayKey;
+      const checked = isChecked(habit.id, dKey);
+
+      const cell = el('div', 'cell-check' + (isToday ? ' is-today' : '') + (isFuture ? ' is-future' : ''));
+      cell.setAttribute('role', 'cell');
+
+      const btn = document.createElement('button');
+      btn.className = 'check-btn';
+      btn.setAttribute('role', 'checkbox');
+      btn.setAttribute('aria-checked', String(checked));
+      btn.setAttribute('aria-label', `${habit.name} on ${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}: ${checked ? 'done' : 'not done'}`);
+      btn.innerHTML = `<svg class="check-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path class="check-path" d="M3 8l3.5 3.5L13 5"/>
+      </svg>`;
+
+      if (!isFuture) {
+        btn.addEventListener('click', () => {
+          toggle(habit.id, dKey);
+          render();
+          // Micro-feedback
+          if (!isChecked(habit.id, dKey)) {
+            // just unchecked — silent
+          } else {
+            const newStreak = calcStreak(habit.id);
+            if (newStreak > 0 && newStreak % 7 === 0) {
+              showToast(`🔥 ${newStreak}-day streak on "${habit.name}"!`);
+            }
+          }
+        });
+      }
+
+      cell.appendChild(btn);
+      row.appendChild(cell);
+    });
+
+    // -- Streak cell
+    const sCell = el('div', 'cell-streak');
+    sCell.setAttribute('role', 'cell');
+    const badge = el('span', `streak-badge ${streakClass(streak)}`);
+    badge.setAttribute('aria-label', `${streak} day streak`);
+    badge.innerHTML = streak > 0
+      ? `${streak > 6 ? '🔥' : streak > 2 ? '✦' : '·'} ${streak}`
+      : `<span>—</span>`;
+    sCell.appendChild(badge);
+    row.appendChild(sCell);
+
+    body.appendChild(row);
+  });
+}
+
+function streakClass(n) {
+  if (n === 0) return 'streak-0';
+  if (n <= 3)  return 'streak-low';
+  if (n <= 9)  return 'streak-mid';
+  return 'streak-high';
+}
+
+// ── Edit / Add / Delete ────────────────────────────
+function startEdit(id) {
+  editingId = id;
+  render();
+}
+function commitEdit(id, value) {
+  const trimmed = value.trim();
+  if (trimmed) {
+    const h = habits.find(x => x.id === id);
+    if (h) h.name = trimmed;
+    saveHabits(habits);
+  }
+  editingId = null;
+  render();
+}
+function deleteHabit(id, name) {
+  habits = habits.filter(h => h.id !== id);
+  saveHabits(habits);
+  // clean up checks (optional — keeps storage tidy)
+  Object.keys(checks).forEach(k => { if (k.startsWith(id + '_')) delete checks[k]; });
+  saveChecks(checks);
+  render();
+  showToast(`"${name.slice(0,20)}" removed`);
+}
+function addHabit(name) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  habits.push({ id, name });
+  saveHabits(habits);
+  render();
+}
+
+// ── Week navigation ────────────────────────────────
+document.getElementById('btnPrev').addEventListener('click', () => {
+  viewWeekStart = addDays(viewWeekStart, -7);
+  render();
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  const nextStart = addDays(viewWeekStart, 7);
+  if (toKey(nextStart) <= toKey(weekStart(today()))) {
+    viewWeekStart = nextStart;
+    render();
+  }
+});
+document.getElementById('btnToday').addEventListener('click', () => {
+  viewWeekStart = weekStart(today());
+  render();
+});
+
+// ── Add form ───────────────────────────────────────
+document.getElementById('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('addInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  addHabit(val);
+  inp.value = '';
+  inp.focus();
+});
+
+// ── Toast ──────────────────────────────────────────
+function showToast(msg) {
+  const c = document.getElementById('toastContainer');
+  const t = el('div', 'toast');
+  t.textContent = msg;
+  c.appendChild(t);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => t.classList.add('show'));
+  });
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 300);
+  }, 2800);
+}
+
+// ── Utility ────────────────────────────────────────
+function el(tag, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  return e;
+}
+
+// ── Boot ───────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
